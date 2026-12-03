@@ -68,6 +68,13 @@ Names, types and their fields are unchanged. Behavior changes only where SMLMCor
   Its `X` and `Y` are in µm if the SMLD was built in Julia, but in SMITE pixels if it was loaded
   from a SMITE file, and the file does not say which: adding the missing fields by hand needs to
   know where the data came from.
+- `save_smite` refuses, with an `ArgumentError` and before writing anything, values a SMITE file
+  does not hold: emitter values (`x`, `y`, `z`, `photons`, `bg` and their uncertainties) must be
+  `Float32` or `Float64`, and `frame`, `dataset`, `track_id`, `n_frames` and `n_datasets`
+  integers of at most 2^53. 0.7.1 wrote integer and complex emitter values and saved 3D data
+  whose `z` was `missing` or `Float16` without `Z`; 3D data whose `z` mixes `Float32` and
+  `Float64` now save their `Z`, which 0.7.1 left out. A save writes the new file beside the old
+  one and renames it over the old one, so the saved file is a new file, owned by whoever saved it.
 - Julia 1.10 or later is required (0.7.1 allowed 1.9).
 - In printed output, types defined in SMLMCore or SMLMio may show those names
   (`SMLMCore.BasicSMLD`) where 0.7.1 showed `SMLMData.BasicSMLD`.

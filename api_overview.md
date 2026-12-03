@@ -46,6 +46,11 @@ fixed bugs (see their CHANGELOG.md files):
 - Files written by 0.7.1's `save_smite` lack `XSize`, `YSize` and `PixelSize`; the loaders refuse
   them with an `ArgumentError`. Their `X`/`Y` are µm if the SMLD was built in Julia, SMITE pixels
   if it was loaded from a SMITE file.
+- `save_smite` refuses (`ArgumentError`, nothing written) emitter values that are not `Float32` or
+  `Float64` and `frame`, `dataset`, `track_id`, `n_frames`, `n_datasets` that are not integers of
+  at most 2^53; 0.7.1 wrote integer and complex emitter values and saved a `missing` or `Float16`
+  `z` without `Z`. A `z` mixing `Float32` and `Float64` now saves its `Z`. The saved file is new
+  (written beside the old one, then renamed over it).
 - Julia 1.10 or later.
 
 ## Installing beside SMLMCore or SMLMio

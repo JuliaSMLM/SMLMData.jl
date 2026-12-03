@@ -36,6 +36,12 @@ Fixed in SMLMCore 0.1.0 and SMLMio 0.1.0, and so in SMLMData; their changelogs g
   no `XSize`, `YSize` or `PixelSize` and are refused with an `ArgumentError` (0.7.1 could not
   load them back either); their `X` and `Y` are µm if the SMLD was built in Julia and SMITE
   pixels if it came from a SMITE file.
+- `save_smite` (SMLMio 0.1.1) refuses, with an `ArgumentError` and before writing anything, emitter
+  values that are not `Float32` or `Float64` and `frame`, `dataset`, `track_id`, `n_frames` and
+  `n_datasets` that are not integers of at most 2^53; 0.7.1 wrote integer and complex emitter
+  values and saved 3D data whose `z` was `missing` or `Float16` without `Z`. 3D data whose `z`
+  mixes `Float32` and `Float64` save their `Z`. A save writes the new file beside the old one and
+  renames it over the old one, so the saved file is a new file, owned by whoever saved it.
 
 ### Removed
 - Internal names that 0.7.1 defined but did not export (`SMLMData.MAT`, `SMLMData.Adapt`,

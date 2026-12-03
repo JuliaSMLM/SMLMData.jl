@@ -121,7 +121,8 @@ Base.propertynames(::HiddenZLoc) = Tuple(f for f in fieldnames(HiddenZLoc) if f 
 Base.getproperty(e::HiddenZLoc, s::Symbol) =
     s === :z ? throw(ArgumentError("HiddenZLoc keeps z private")) : getfield(e, s)
 # Every field 0.7.0's save_smite reads, with z and σ_z of any type. MAT's writer throws on missing
-# and Float16, so such a z must not reach the file; 0.7.0 saved these without Z.
+# and Float16, so such a z must not reach the file; 0.7.0 and SMLMio 0.1.0 saved these without Z,
+# and SMLMio 0.1.1 refuses them.
 struct OddZLoc{Z,S} <: SMLMData.AbstractEmitter
     x::Float64; y::Float64; z::Z; photons::Float64; bg::Float64; σ_x::Float64; σ_y::Float64; σ_z::S
     σ_photons::Float64; σ_bg::Float64; frame::Int; dataset::Int; track_id::Int; id::Int
@@ -743,7 +744,9 @@ end
     @testset "save_smite against 0.7.0" begin
         # Where 0.7.0 saved, save_smite saves too, keeping every 0.7.0 key and value (positions in
         # SMITE's pixels); it adds the camera's NDims, PixelSize, XSize and YSize (SMLMio 0.1.0),
-        # and Z and Z_SE for non-empty 3D data whose z and σ_z are all Float32 or Float64.
+        # and Z and Z_SE for non-empty 3D data whose z and σ_z are Float32 or Float64, mixed or not
+        # (SMLMio 0.1.1). The exception: 3D data whose z is not Float32 or Float64 (missing,
+        # Float16), which 0.7.0 and SMLMio 0.1.0 saved without Z, SMLMio 0.1.1 refuses.
         camkeys = ["NDims", "PixelSize", "XSize", "YSize"]
         cam = IdealCamera(1:64, 1:64, 0.1)
         A = SMLMData.AbstractEmitter
@@ -759,23 +762,30 @@ end
         hz = HiddenZLoc{Float64}(1.0, 1.5, 0.5, 1000.0, 10.0, 0.01, 0.01, 0.02, 50.0, 2.0, 1, 1, 0, 1)
         U3 = Union{Emitter3DFit{Float32}, Emitter3DFit{Float64}}
         unchanged = (sm([e2, e2]), sm([e3, e3]), sm([e3f, e3f]), sm(U3[]), sm(A[]), sm(A[e2, e3]),
-                     sm([fz, fz]), sm([hz, hz]), sm([_oddz(missing, 0.02), _oddz(missing, 0.02)]),
-                     sm([_oddz(Float16(0.5), Float16(0.02)), _oddz(Float16(0.5), Float16(0.02))]),
-                     sm(A[e3, _oddz(missing, 0.02)]),
-                     # Float32 and Float64 z together make an AbstractFloat column, which MAT
-                     # would write as a cell: no Z.
-                     sm([_oddz(0.5, 0.02), _oddz(0.25f0, 0.03)]))
+                     sm([fz, fz]), sm([hz, hz]))
         for s in unchanged
             @test first(_legacy_compare(s)) == camkeys
         end
+        # Float32 and Float64 z together: 0.7.0 and SMLMio 0.1.0 saved no Z (MAT would have written
+        # the mixed column as a cell); SMLMio 0.1.1 writes it as double.
         widened = (sm(A[e3, e3b]), sm([f3, f3b]), sm([_oddz(0.5, 0.02), _oddz(0.25, 0.03)]),
-                   sm([_oddz(0.5f0, 0.02f0), _oddz(0.25f0, 0.03f0)]))
+                   sm([_oddz(0.5f0, 0.02f0), _oddz(0.25f0, 0.03f0)]),
+                   sm([_oddz(0.5, 0.02), _oddz(0.25f0, 0.03)]))
         for s in widened
             added, new = _legacy_compare(s)
             @test added == [camkeys; "Z"; "Z_SE"]
             @test vec(new["Z"]) == [e.z for e in s.emitters]
             @test vec(new["Z_SE"]) == [e.σ_z for e in s.emitters]
             @test eltype(new["Z"]) === typeof(first(s.emitters).z)
+        end
+        refused = (sm([_oddz(missing, 0.02), _oddz(missing, 0.02)]),
+                   sm([_oddz(Float16(0.5), Float16(0.02)), _oddz(Float16(0.5), Float16(0.02))]),
+                   sm(A[e3, _oddz(missing, 0.02)]))
+        mktempdir() do dir
+            for (i, s) in enumerate(refused)
+                @test_throws ArgumentError save_smite(s, dir, "r$i.mat")
+                @test !isfile(joinpath(dir, "r$i.mat"))
+            end
         end
     end
 
@@ -787,10 +797,13 @@ end
         e3 = Emitter3DFit{Float64}(1.0, 1.5, 0.5, 1000.0, 10.0, 0.01, 0.01, 0.125, 50.0, 2.0)
         mktempdir() do dir
             @test_logs (:warn, r"mixed 2D/3D") save_smite(sm(A[e2, e3]), dir, "m.mat")
-            @test_logs (:warn, r"3D emitters") save_smite(sm([_oddz(missing, 0.02)]), dir, "o.mat")
-            @test_logs (:warn, r"3D emitters") save_smite(sm([_oddz(Float16(0.5), Float16(0.02))]), dir, "h.mat")
-            @test_logs (:warn, r"3D emitters") save_smite(sm([_oddz(0.5, 0.02), _oddz(0.25f0, 0.03)]), dir, "f.mat")
-            @test !haskey(MAT.matread(joinpath(dir, "h.mat"))["SMD"], "Z")
+            # SMLMio 0.1.1: a z that is not Float32 or Float64 is refused, no longer saved without Z
+            # with a warning, and Float32 and Float64 z together save their Z.
+            @test_throws ArgumentError save_smite(sm([_oddz(missing, 0.02)]), dir, "o.mat")
+            @test_throws ArgumentError save_smite(sm([_oddz(Float16(0.5), Float16(0.02))]), dir, "h.mat")
+            @test !isfile(joinpath(dir, "h.mat"))
+            @test_logs save_smite(sm([_oddz(0.5, 0.02), _oddz(0.25f0, 0.03)]), dir, "f.mat")
+            @test haskey(MAT.matread(joinpath(dir, "f.mat"))["SMD"], "Z")
             @test_logs save_smite(sm([e2, e2]), dir, "2.mat")   # 2D data lose nothing
             @test_logs save_smite(sm(A[e3, e3]), dir, "3.mat")  # widened: Z written
             @test_logs save_smite(sm(A[]), dir, "e.mat")        # empty data lose nothing
