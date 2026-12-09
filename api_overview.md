@@ -29,8 +29,8 @@ and `save_smite` converts back.
 
 ## Changes from 0.7.1
 
-Names, types and fields are unchanged. Behavior changes where SMLMCore 0.1.0 and SMLMio 0.1.0
-fixed bugs (see their CHANGELOG.md files):
+Names, types and fields are unchanged. Behavior changes where SMLMCore and SMLMio (0.1.0 and
+0.1.1) fixed bugs (see their CHANGELOG.md files):
 
 - `merge_smld(...; adjust_frames, adjust_datasets)` leaves its inputs unchanged. With
   `adjust_datasets`, datasets of each input move past all earlier inputs' datasets and
@@ -40,6 +40,17 @@ fixed bugs (see their CHANGELOG.md files):
 - `physical_to_pixel_index` uses half-open pixels: `x = 0` is pixel 1.
 - `ROIBatch`: `adapt` moves only `data`; bad arguments throw `ArgumentError` or
   `DimensionMismatch`.
+- `@filter` conditions may use the caller's variables and functions (`photons > threshold`): a
+  name is the emitter's property if it has one, else the caller's variable (`$name` reads the
+  variable). A condition that assigns (`dataset = 1`, `e.x = 0`) throws `ArgumentError`.
+- `IdealCamera` / `compute_bin_edges` throw `ArgumentError` for a pixel range starting anywhere
+  but 0 or 1 (0.7.1 put it at 0 µm); build a crop from its pixel edges.
+- `SCMOSCamera` promotes mixed number types; a whole-number value or pixel edge that does not fit
+  a camera's number type throws `InexactError` or `OverflowError`; cameras with no pixels display.
+- `filter_roi` warns once per session for a range bound other than whole numbers in steps of 1;
+  results are unchanged (pass a tuple).
+- `merge_smld` throws where a count or a renumbered frame or dataset does not fit its type (0.7.1
+  could wrap or round it).
 - SMITE loaders return µm (SMITE stores pixels); `save_smite` writes pixels and the camera's
   `XSize`, `YSize`, `PixelSize`, `NDims`, takes any `AbstractSMLD`, and its files load again.
   A file without `PixelSize` needs `pixel_size = ...`.

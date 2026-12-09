@@ -31,7 +31,7 @@ julia --project=docs docs/make.jl                              # docs (docs/Proj
   that SMLMData 0.7.1 writes with JLD2 at test time, in a temporary environment of its own (it needs
   the registry), load as the same types with equal values.
 - The other `test/test_*.jl` files are SMLMData 0.7.1's suite, run through the container. Where
-  SMLMCore 0.1.0 or SMLMio 0.1.0 fixed a bug, the assertion expects the fixed behavior and says so.
+  SMLMCore or SMLMio (0.1.0, 0.1.1) fixed a bug, the assertion expects the fixed behavior and says so.
 - No data file is tracked: tests build their inputs at test time.
 - `test/runtests.jl` and `test/qa/qa.jl` are the lab templates; never edit them.
 

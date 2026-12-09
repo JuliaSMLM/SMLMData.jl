@@ -13,13 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and [SMLMio](https://github.com/JuliaSMLM/SMLMio.jl) (SMITE files). SMLMData loads both and
   exports the same names as 0.7.1, each the owning package's own object, so code using SMLMData,
   SMLMCore or SMLMio shares one copy of every type.
-- Requires Julia 1.10 or later (0.7.1 allowed 1.9), SMLMCore 0.1 and SMLMio 0.1. MAT, Adapt and
-  StaticArrays are no longer direct dependencies.
+- Requires Julia 1.10 or later (0.7.1 allowed 1.9), SMLMCore 0.1.1 and SMLMio 0.1.1. MAT, Adapt
+  and StaticArrays are no longer direct dependencies.
 - `SMLMData.api_overview()` returns a short overview of the container followed by SMLMCore's.
 - Types print with their owning module's name (`SMLMCore.BasicSMLD`) where a module is shown.
 
 ### Fixed
-Fixed in SMLMCore 0.1.0 and SMLMio 0.1.0, and so in SMLMData; their changelogs give every case:
+Fixed in SMLMCore and SMLMio (0.1.0 and 0.1.1), and so in SMLMData; their changelogs give every
+case:
 - `merge_smld` with `adjust_frames` or `adjust_datasets` no longer changes its inputs' emitters;
   with `adjust_datasets` it moves each input's datasets past the earlier inputs' total
   `n_datasets` and reports that total.
@@ -29,6 +30,21 @@ Fixed in SMLMCore 0.1.0 and SMLMio 0.1.0, and so in SMLMData; their changelogs g
   `x = 0` is in pixel 1; `physical_to_pixel` keeps Float32 input as Float32.
 - `Adapt.adapt` on an `ROIBatch` moves only `data`; invalid arguments throw `ArgumentError` or
   `DimensionMismatch` instead of `AssertionError`.
+- `@filter` (SMLMCore 0.1.1) conditions may use the caller's variables and functions
+  (`photons > threshold`, `abs(x) < 1.0`, `frame in 1:10`), which threw an error naming a missing
+  field; a name is the emitter's property when it has one, otherwise the caller's variable, and
+  `$name` reads the variable. A condition that assigns (`@filter(smld, dataset = 1)`) or writes
+  through `e.` throws an `ArgumentError`; 0.7.1 wrote into every emitter, the input's included.
+- `IdealCamera` and `compute_bin_edges` (SMLMCore 0.1.1) throw an `ArgumentError` for pixel
+  ranges that start anywhere but 0 or 1, which 0.7.1 placed at 0 µm. `SCMOSCamera` accepts mixed
+  number types, which threw; both cameras throw an `InexactError` or `OverflowError` for a
+  whole-number value or pixel edge their number type cannot hold exactly (0.7.1 gave pixels of zero
+  width) and an `ArgumentError` for a pixel count below 0; cameras with no pixels display.
+- `filter_roi` (SMLMCore 0.1.1) warns once per session for a range bound other than whole numbers
+  in steps of 1; results are unchanged.
+- `merge_smld` (SMLMCore 0.1.1) throws an `OverflowError` or `InexactError` where a frame or
+  dataset count, or a renumbered frame or dataset, does not fit its type, instead of wrapping or
+  rounding it.
 - `load_smite_2d` and `load_smite_3d` convert SMITE's pixel positions and uncertainties to µm,
   load files whose optional fields are per dataset or empty, need `pixel_size` for a file without
   `PixelSize`, and no longer require `ZSize`; `save_smite` writes pixels and the camera's size, so

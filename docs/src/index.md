@@ -51,8 +51,8 @@ SMLMData, SMLMCore or SMLMio pass the same objects to each other.
 
 ## Changes from 0.7.1
 
-Names, types and their fields are unchanged. Behavior changes only where SMLMCore 0.1.0 and SMLMio
-0.1.0 fixed bugs in the code they took over; their changelogs list every fix
+Names, types and their fields are unchanged. Behavior changes only where SMLMCore and SMLMio
+(0.1.0 and 0.1.1) fixed bugs in the code they took over; their changelogs list every fix
 ([SMLMCore](https://github.com/JuliaSMLM/SMLMCore.jl/blob/main/CHANGELOG.md),
 [SMLMio](https://github.com/JuliaSMLM/SMLMio.jl/blob/main/CHANGELOG.md)). The ones a caller sees:
 
@@ -66,6 +66,26 @@ Names, types and their fields are unchanged. Behavior changes only where SMLMCor
   `x = 0` is pixel 1.
 - `ROIBatch`: `Adapt.adapt` moves only `data`; invalid arguments throw `ArgumentError` or
   `DimensionMismatch` instead of `AssertionError`.
+- `@filter` conditions may use the caller's variables and functions, as in
+  `@filter(smld, photons > threshold)`, `abs(x) < 1.0` or `frame in 1:10`; 0.7.1 threw an error
+  naming a missing field. A name is the emitter's property when the emitter has one, and otherwise
+  the caller's variable; `$name` reads the caller's variable when a property has the same name. A
+  condition that assigns, such as `@filter(smld, dataset = 1)`, or writes through `e.`, throws an
+  `ArgumentError`; 0.7.1 wrote into every emitter, the input's included. SMLMCore's changelog
+  lists the rare conditions that can now give a different answer.
+- `IdealCamera` and `compute_bin_edges` given pixel ranges throw an `ArgumentError` for a range
+  that starts anywhere but 0 or 1 (a crop such as `101:200`), which 0.7.1 placed at 0 µm without
+  a word; build a cropped camera from its pixel edges.
+- `SCMOSCamera` accepts arguments of mixed number types (`offset = 100`, `Float32` with
+  `Float64`), which threw in 0.7.1. Both cameras throw an `InexactError` or `OverflowError` where a
+  whole-number value or a pixel edge does not fit the camera's number type exactly (0.7.1 gave
+  `IdealCamera(4096, 1, Float16(1))` pixels of zero width), and an `ArgumentError` for a pixel
+  count below 0. Cameras with no pixels display; 0.7.1 threw.
+- `filter_roi` warns, once per session, when a bound is a range other than whole numbers in steps
+  of 1 (`0.0:2.0`): a range stops at its last whole step (`0.0:0.3:1.0` ends at 0.9). Results are
+  unchanged; pass the bounds as a tuple, `(0.0, 2.0)`.
+- `merge_smld` throws an `OverflowError` or `InexactError` where a frame or dataset count, or a
+  renumbered frame or dataset, does not fit its type; 0.7.1 could wrap or round it.
 - SMITE files load with positions and their uncertainties in µm (SMITE stores pixels), and
   `save_smite` writes pixels back, with the camera's `XSize`, `YSize`, `PixelSize` and `NDims`, so
   a saved file loads again. A file without `PixelSize` needs the `pixel_size` keyword.
