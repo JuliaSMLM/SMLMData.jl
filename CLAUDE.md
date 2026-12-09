@@ -29,9 +29,10 @@ julia --project=docs docs/make.jl                              # docs (docs/Proj
 - `test/test_container.jl`: the export list equals 0.7.1's; each name is SMLMCore's or SMLMio's
   object; a method added through SMLMData lands on the owner's function; `api_overview`; and SMLDs
   that SMLMData 0.7.1 writes with JLD2 at test time, in a temporary environment of its own (it needs
-  the registry), load as the same types with equal values.
+  the registry), load as the same types with equal values; `save_smite`'s camera fields; and one
+  call for each SMLMCore 0.1.1 change the README lists, which holds the compat floor.
 - The other `test/test_*.jl` files are SMLMData 0.7.1's suite, run through the container. Where
-  SMLMCore 0.1.0 or SMLMio 0.1.0 fixed a bug, the assertion expects the fixed behavior and says so.
+  SMLMCore or SMLMio (0.1.0, 0.1.1) fixed a bug, the assertion expects the fixed behavior and says so.
 - No data file is tracked: tests build their inputs at test time.
 - `test/runtests.jl` and `test/qa/qa.jl` are the lab templates; never edit them.
 

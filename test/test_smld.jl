@@ -146,8 +146,9 @@ end
         @test bright.metadata["exposure_time"] == 0.1
         @test bright.metadata !== smld.metadata
         
-        # Test metadata preservation with ROI filtering
-        roi = filter_roi(smld, 0.0:2.0, 1.0:3.0)
+        # Test metadata preservation with ROI filtering. SMLMCore 0.1.1 warns, once per logger, that a
+        # range bound with float steps stops at its last whole step; the result is that of 0.7.1.
+        roi = @test_logs (:warn, r"filter_roi takes the range") filter_roi(smld, 0.0:2.0, 1.0:3.0)
         @test roi.metadata["exposure_time"] == 0.1
         @test roi.metadata !== smld.metadata
     end
