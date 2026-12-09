@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.2] - 2026-12-08
 
 ### Changed
 - SMLMData is now a container: its code moved, with its git history, to
@@ -120,5 +120,5 @@ case. Some fixes change results without an error (SMITE positions, pixel indices
 
 See git history for earlier changes.
 
-[Unreleased]: https://github.com/JuliaSMLM/SMLMData.jl/compare/v0.7.1...HEAD
+[0.7.2]: https://github.com/JuliaSMLM/SMLMData.jl/compare/v0.7.1...v0.7.2
 [0.4.0]: https://github.com/JuliaSMLM/SMLMData.jl/releases/tag/v0.4.0
