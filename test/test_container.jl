@@ -178,3 +178,41 @@ end
         @test only(load_smite_3d(SmiteSMD(dir, "a3.mat")).emitters).z ≈ 0.25
     end
 end
+
+# The SMLMCore 0.1.1 changes from 0.7.1 that README.md and docs/src/index.md list, one call each,
+# so the compat floor SMLMCore = "0.1.1" is tested where SMLMData's documents make the claim.
+@testset "SMLMCore 0.1.1 changes the documents list" begin
+    cam = IdealCamera(8, 8, 0.1)
+    em = [Emitter2DFit{Float64}(0.25, 0.35, 1000.0, 10.0, 0.01, 0.01, 50.0, 2.0),
+          Emitter2DFit{Float64}(0.45, 0.55, 1200.0, 12.0, 0.02, 0.02, 60.0, 2.0)]
+    s = BasicSMLD(em, cam, 1, 1)
+    # @filter reads the caller's variables and functions; 0.7.1 threw an error naming a field.
+    threshold = 1100
+    @test length(@filter(s, photons > threshold).emitters) == 1
+    @test length(@filter(s, abs(x) < 0.3).emitters) == 1
+    @test length(@filter(s, frame in 1:10).emitters) == 2
+    # A condition whose value is an assignment, or that assigns through e, is refused when the
+    # macro expands; 0.7.1 wrote into every emitter, the input's included.
+    @test_throws ArgumentError macroexpand(@__MODULE__, :(@filter($s, dataset = 1)))
+    @test_throws ArgumentError macroexpand(@__MODULE__, :(@filter($s, (e.dataset = 1; true))))
+    # A pixel range that does not start at 0 or 1 is refused (0.7.1 put it at 0 µm); a crop is
+    # built from its edges in µm.
+    @test_throws ArgumentError IdealCamera(101:200, 101:200, 0.1)
+    @test_throws ArgumentError compute_bin_edges(101:200, 101:200, 0.1)
+    crop = IdealCamera(collect(10.0:0.1:20.0), collect(10.0:0.1:20.0))
+    @test length(crop.pixel_edges_x) == 101 && crop.pixel_edges_x[1] == 10.0
+    # Mixed number types build an SCMOSCamera; inexact whole numbers and negative counts throw.
+    @test SCMOSCamera(10, 10, 0.1, 2.0; offset = 100) isa SCMOSCamera{Float64}
+    @test SCMOSCamera(10, 10, 0.1f0, 2.0) isa SCMOSCamera{Float64}
+    @test_throws InexactError IdealCamera(4096, 1, Float16(1))
+    @test_throws ArgumentError IdealCamera(-1, 1, 0.1)
+    @test occursin("0 × 0", sprint(show, MIME"text/plain"(), IdealCamera(0, 0, 0.1)))
+    # filter_roi warns for a range bound with float steps, not for an integer range.
+    @test_logs filter_roi(s, 0:2, 0:2)
+    @test_logs (:warn, r"filter_roi takes the range") filter_roi(s, 0.0:2.0, 0.0:2.0)
+    # merge_smld throws where a renumbered count does not fit, instead of wrapping.
+    big = BasicSMLD(em, cam, typemax(Int), 1)
+    @test_throws OverflowError merge_smld([big, big]; adjust_frames = true)
+    # A position on a pixel edge is in the pixel that starts there (0.7.1: (2, 4) here).
+    @test physical_to_pixel_index(0.2, 0.4, 0.1) == (3, 5)
+end

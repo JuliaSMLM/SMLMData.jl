@@ -767,29 +767,46 @@ end
             @test first(_legacy_compare(s)) == camkeys
         end
         # Float32 and Float64 z together: 0.7.0 and SMLMio 0.1.0 saved no Z (MAT would have written
-        # the mixed column as a cell); SMLMio 0.1.1 writes it as double.
+        # the mixed column as a cell); SMLMio 0.1.1 writes it as double, in either order. Each
+        # column is single only when all its values are Float32, so Z and Z_SE are typed apart.
         widened = (sm(A[e3, e3b]), sm([f3, f3b]), sm([_oddz(0.5, 0.02), _oddz(0.25, 0.03)]),
                    sm([_oddz(0.5f0, 0.02f0), _oddz(0.25f0, 0.03f0)]),
-                   sm([_oddz(0.5, 0.02), _oddz(0.25f0, 0.03)]))
+                   sm([_oddz(0.5, 0.02), _oddz(0.25f0, 0.03)]),
+                   sm([_oddz(0.25f0, 0.03), _oddz(0.5, 0.02)]),
+                   sm([_oddz(0.25f0, 0.03f0), _oddz(0.5f0, 0.02)]))
+        coltype(v) = all(x -> x isa Float32, v) ? Float32 : Float64
         for s in widened
             added, new = _legacy_compare(s)
             @test added == [camkeys; "Z"; "Z_SE"]
+            @test new["NDims"] == 3
             @test vec(new["Z"]) == [e.z for e in s.emitters]
             @test vec(new["Z_SE"]) == [e.σ_z for e in s.emitters]
-            @test eltype(new["Z"]) === typeof(first(s.emitters).z)
+            @test eltype(new["Z"]) === coltype([e.z for e in s.emitters])
+            @test eltype(new["Z_SE"]) === coltype([e.σ_z for e in s.emitters])
         end
-        refused = (sm([_oddz(missing, 0.02), _oddz(missing, 0.02)]),
-                   sm([_oddz(Float16(0.5), Float16(0.02)), _oddz(Float16(0.5), Float16(0.02))]),
-                   sm(A[e3, _oddz(missing, 0.02)]))
+        @test eltype(last(_legacy_compare(widened[6]))["Z"]) === Float64     # Float32 first, still double
+        @test eltype(last(_legacy_compare(widened[7]))["Z"]) === Float32     # z all Float32: single
+        @test eltype(last(_legacy_compare(widened[7]))["Z_SE"]) === Float64  # σ_z mixed: double
+        # Refused, with an ArgumentError naming the field, and nothing written: each fixture has one
+        # field outside Float32 and Float64, the others valid. A file already at the name stays.
+        refused = ((sm([_oddz(missing, 0.02), _oddz(missing, 0.02)]), "z"),
+                   (sm([_oddz(Float16(0.5), 0.02), _oddz(Float16(0.5), 0.02)]), "z"),
+                   (sm([_oddz(0.5, Float16(0.02)), _oddz(0.5, Float16(0.02))]), "σ_z"),
+                   (sm(A[e3, _oddz(missing, 0.02)]), "z"))
         mktempdir() do dir
-            for (i, s) in enumerate(refused)
-                @test_throws ArgumentError save_smite(s, dir, "r$i.mat")
+            for (i, (s, field)) in enumerate(refused)
+                err = @test_throws ArgumentError save_smite(s, dir, "r$i.mat")
+                @test occursin("save_smite: $field of emitter", sprint(showerror, err.value))
                 @test !isfile(joinpath(dir, "r$i.mat"))
             end
+            kept = joinpath(dir, "kept.mat")
+            write(kept, "old contents")
+            @test_throws ArgumentError save_smite(first(first(refused)), dir, "kept.mat")
+            @test read(kept, String) == "old contents"
         end
     end
 
-    @testset "save_smite warns when data lose Z" begin
+    @testset "save_smite warns or refuses when data cannot keep Z" begin
         cam = IdealCamera(1:64, 1:64, 0.1)
         A = SMLMData.AbstractEmitter
         sm(v) = SmiteSMLD{Float64,eltype(v)}(v, cam, 1, 1, Dict{String,Any}())
