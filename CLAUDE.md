@@ -33,6 +33,8 @@ julia --project=docs docs/make.jl                              # docs (docs/Proj
   call for each SMLMCore 0.1.1 change the README lists, which holds the compat floor.
 - The other `test/test_*.jl` files are SMLMData 0.7.1's suite, run through the container. Where
   SMLMCore or SMLMio (0.1.0, 0.1.1) fixed a bug, the assertion expects the fixed behavior and says so.
+  SMLMio 0.1.2 moved SMITE's origin by half a pixel and added a field to saved files; those assertions
+  follow the loaded SMLMio version, so the tests pass with 0.1.1 and 0.1.2.
 - No data file is tracked: tests build their inputs at test time.
 - `test/runtests.jl` and `test/qa/qa.jl` are the lab templates; never edit them.
 
