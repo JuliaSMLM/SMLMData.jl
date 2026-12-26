@@ -1,6 +1,6 @@
 using SMLMData, Test
 using Random: MersenneTwister
-import MAT
+import MAT, SMLMio
 
 @testset "Filtering" begin
     # Create test data with known values
@@ -265,6 +265,9 @@ function _save_smite_070(smld, filepath, filename)
     MAT.matwrite(joinpath(filepath, filename), Dict("SMD" => s))
 end
 
+# SMITE's X and Y at the camera's corner: 1 since SMLMio 0.1.2, as SMITE's fit has it; 0.5 before.
+const SMITE_CORNER = pkgversion(SMLMio) >= v"0.1.2" ? 1.0 : 0.5
+
 # Saves smld with 0.7.0's body and with save_smite (warnings silenced). Returns the keys the
 # current save adds, or :changed if it drops or alters a 0.7.0 key, and the current file's SMD.
 # A throw from save_smite propagates, failing the test. 0.7.0 wrote X, Y, X_SE and Y_SE in
@@ -279,7 +282,7 @@ function _legacy_compare(smld)
         end
         new = MAT.matread(joinpath(dir, "new.mat"))["SMD"]
         px = smld.camera.pixel_edges_x[2] - smld.camera.pixel_edges_x[1]
-        pixels = Dict("X" => v -> v ./ px .+ 0.5, "Y" => v -> v ./ px .+ 0.5,
+        pixels = Dict("X" => v -> v ./ px .+ SMITE_CORNER, "Y" => v -> v ./ px .+ SMITE_CORNER,
                       "X_SE" => v -> v ./ px, "Y_SE" => v -> v ./ px)
         same(k) = !haskey(pixels, k) ? isequal(new[k], old[k]) :
                   size(new[k]) == size(old[k]) && (isempty(old[k]) || new[k] ≈ pixels[k](old[k]))
@@ -643,7 +646,7 @@ end
             # 0.7.0 saved mixed data without Z; it still does, and now says so.
             @test_logs (:warn, r"mixed 2D/3D") save_smite(mixed, dir, "mixed.mat")
             smd = MAT.matread(joinpath(dir, "mixed.mat"))["SMD"]
-            @test vec(smd["X"]) ≈ [10.5, 10.5]   # x = 1.0 µm with 0.1 µm pixels: SMITE X = 10.5 (SMLMio 0.1.0)
+            @test vec(smd["X"]) ≈ [10.0, 10.0] .+ SMITE_CORNER   # x = 1.0 µm with 0.1 µm pixels, in SMITE's pixels
             @test !haskey(smd, "Z")
             @test !haskey(smd, "Z_SE")
             @test_logs save_smite(empty_s, dir, "empty.mat")
@@ -717,7 +720,7 @@ end
             sf = SmiteSMLD{Float64,ForeignZNoSigmaZ{Float64}}([fz, fz], cam, 1, 1, Dict{String,Any}())
             @test_logs (:warn, r"3D emitters") save_smite(sf, dir, "fz.mat")
             smd = MAT.matread(joinpath(dir, "fz.mat"))["SMD"]
-            @test vec(smd["X"]) ≈ [10.5, 10.5]   # x = 1.0 µm with 0.1 µm pixels: SMITE X = 10.5 (SMLMio 0.1.0)
+            @test vec(smd["X"]) ≈ [10.0, 10.0] .+ SMITE_CORNER   # x = 1.0 µm with 0.1 µm pixels, in SMITE's pixels
             @test !haskey(smd, "Z")
             @test !haskey(smd, "Z_SE")
             # Mixed with 3D fits, or empty, it still saves as in 0.7.0: no Z.
@@ -735,7 +738,7 @@ end
             sh = SmiteSMLD{Float64,HiddenZLoc{Float64}}([hz, hz], cam, 1, 1, Dict{String,Any}())
             @test_logs save_smite(sh, dir, "hz.mat")
             smd = MAT.matread(joinpath(dir, "hz.mat"))["SMD"]
-            @test vec(smd["X"]) ≈ [10.5, 10.5]   # x = 1.0 µm with 0.1 µm pixels: SMITE X = 10.5 (SMLMio 0.1.0)
+            @test vec(smd["X"]) ≈ [10.0, 10.0] .+ SMITE_CORNER   # x = 1.0 µm with 0.1 µm pixels, in SMITE's pixels
             @test !haskey(smd, "Z")
             @test !haskey(smd, "Z_SE")
         end
@@ -744,10 +747,12 @@ end
     @testset "save_smite against 0.7.0" begin
         # Where 0.7.0 saved, save_smite saves too, keeping every 0.7.0 key and value (positions in
         # SMITE's pixels); it adds the camera's NDims, PixelSize, XSize and YSize (SMLMio 0.1.0),
-        # and Z and Z_SE for non-empty 3D data whose z and σ_z are Float32 or Float64, mixed or not
-        # (SMLMio 0.1.1). The exception: 3D data whose z is not Float32 or Float64 (missing,
-        # Float16), which 0.7.0 and SMLMio 0.1.0 saved without Z, SMLMio 0.1.1 refuses.
-        camkeys = ["NDims", "PixelSize", "XSize", "YSize"]
+        # the field SMLMio with its version (SMLMio 0.1.2), and Z and Z_SE for non-empty 3D data
+        # whose z and σ_z are Float32 or Float64, mixed or not (SMLMio 0.1.1). The exception: 3D
+        # data whose z is not Float32 or Float64 (missing, Float16), which 0.7.0 and SMLMio 0.1.0
+        # saved without Z, SMLMio 0.1.1 refuses.
+        addedkeys = ["NDims", "PixelSize", "XSize", "YSize"]
+        pkgversion(SMLMio) >= v"0.1.2" && (addedkeys = sort!([addedkeys; "SMLMio"]))
         cam = IdealCamera(1:64, 1:64, 0.1)
         A = SMLMData.AbstractEmitter
         sm(v) = SmiteSMLD{Float64,eltype(v)}(v, cam, 1, 1, Dict{String,Any}())
@@ -764,7 +769,7 @@ end
         unchanged = (sm([e2, e2]), sm([e3, e3]), sm([e3f, e3f]), sm(U3[]), sm(A[]), sm(A[e2, e3]),
                      sm([fz, fz]), sm([hz, hz]))
         for s in unchanged
-            @test first(_legacy_compare(s)) == camkeys
+            @test first(_legacy_compare(s)) == addedkeys
         end
         # Float32 and Float64 z together: 0.7.0 and SMLMio 0.1.0 saved no Z (MAT would have written
         # the mixed column as a cell); SMLMio 0.1.1 writes it as double, in either order. Each
@@ -777,7 +782,7 @@ end
         coltype(v) = all(x -> x isa Float32, v) ? Float32 : Float64
         for s in widened
             added, new = _legacy_compare(s)
-            @test added == [camkeys; "Z"; "Z_SE"]
+            @test added == [addedkeys; "Z"; "Z_SE"]
             @test new["NDims"] == 3
             @test vec(new["Z"]) == [e.z for e in s.emitters]
             @test vec(new["Z_SE"]) == [e.σ_z for e in s.emitters]

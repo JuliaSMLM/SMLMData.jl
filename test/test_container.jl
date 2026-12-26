@@ -16,6 +16,9 @@ const EXPORTS_071 = Symbol[
 ]
 const IO_NAMES = (:SmiteSMD, :SmiteSMLD, :load_smite_2d, :load_smite_3d, :save_smite)
 
+# SMITE's X and Y at the camera's corner: 1 since SMLMio 0.1.2, as SMITE's fit has it; 0.5 before.
+const SMITE_CORNER = pkgversion(SMLMio) >= v"0.1.2" ? 1.0 : 0.5
+
 # An emitter type defined outside the three packages, extended through SMLMData's names. It has
 # a z property, so without its declaration it would count as 3D; the declaration says 2D.
 mutable struct ContainerTestEmitter <: SMLMData.AbstractEmitter
@@ -170,7 +173,7 @@ end
         s3 = MAT.matread(joinpath(dir, "a3.mat"))["SMD"]
         @test (s2["XSize"], s2["YSize"], s2["PixelSize"], s2["NDims"]) == (48, 32, 0.125, 2)
         @test (s3["XSize"], s3["YSize"], s3["PixelSize"], s3["NDims"]) == (48, 32, 0.125, 3)
-        @test vec(s2["X"]) ≈ [1.0, 5.0] ./ 0.125 .+ 0.5   # SMITE pixels, (1, 1) the first pixel's center
+        @test vec(s2["X"]) ≈ [1.0, 5.0] ./ 0.125 .+ SMITE_CORNER   # SMITE pixels
         r2 = load_smite_2d(SmiteSMD(dir, "a2.mat"))
         @test [e.x for e in r2.emitters] ≈ [1.0, 5.0]
         @test [e.y for e in r2.emitters] ≈ [2.0, 3.0]
